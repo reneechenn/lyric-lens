@@ -7,6 +7,7 @@ import useDemoPlayback from './hooks/useDemoPlayback';
 import { loadPrefs, savePrefs } from './lib/prefs';
 import { languageLabel } from './lib/languages';
 import { DEMO_LINES } from './lib/demo';
+import DEMO_FALLBACK from './lib/demoFallback.json';
 import Logo from './components/Logo';
 import Landing from './components/Landing';
 import Onboarding from './components/Onboarding';
@@ -70,9 +71,11 @@ export default function App() {
     let cancelled = false;
     setSongState('loading');
     const load = track.demo
-      ? annotateLines(DEMO_LINES.map((l) => l.text), prefs.target).then((d) => ({
-        ...d, lines: DEMO_LINES, synced: true, source: 'Lyric Lens demo',
-      }))
+      ? annotateLines(DEMO_LINES.map((l) => l.text), prefs.target)
+        .then((d) => (d.translationFailed ? Promise.reject(new Error('translation busy')) : d))
+        // Server unreachable or busy: fall back to a bundled English version so the demo always works.
+        .catch(() => ({ found: true, ...DEMO_FALLBACK, offline: true }))
+        .then((d) => ({ ...d, lines: DEMO_LINES, synced: true, source: 'Lyric Lens demo' }))
       : getSong(track, prefs.target);
     load
       .then((data) => {

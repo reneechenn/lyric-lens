@@ -1,0 +1,70 @@
+{
+ "es": {
+  "translation": [
+   "Brilla, brilla, estrellita,",
+   "¡Cómo me pregunto qué eres!",
+   "Por encima del mundo tan alto,",
+   "Como un diamante en el cielo.",
+   "Brilla, brilla, estrellita,",
+   "¡Cómo me pregunto qué eres!"
+  ],
+  "translationRomanization": null
+ },
+ "fr": {
+  "translation": [
+   "Scintille, scintille, petite étoile,",
+   "Comme je me demande ce que tu es !",
+   "Au-dessus du monde si haut,",
+   "Comme un diamant dans le ciel.",
+   "Scintille, scintille, petite étoile,",
+   "Comme je me demande ce que tu es !"
+  ],
+  "translationRomanization": null
+ },
+ "ja": {
+  "translation": [
+   "きらきら、きらきら、小さな星、",
+   "一体何者なんだろう！",
+   "世界の上のとても高いところに、",
+   "空に浮かぶダイヤモンドのように。",
+   "きらきら、きらきら、小さな星、",
+   "一体何者なんだろう！"
+  ],
+  "translationRomanization": {
+   "systems": {
+    "romaji": [
+     "Kirakira, kirakira, chīsana hoshi,",
+     "ittai nanimonona ndarou!",
+     "Sekai no ue no totemo takaitokoro ni,",
+     "soraniukabu daiyamondo no yō ni.",
+     "Kirakira, kirakira, chīsana hoshi,",
+     "ittai nanimonona ndarou!"
+    ]
+   },
+   "default": "romaji"
+  }
+ },
+ "ko": {
+  "translation": [
+   "반짝반짝, 반짝반짝, 작은 별,",
+   "나는 당신이 무엇인지 궁금해합니다!",
+   "세상보다 더 높이,",
+   "하늘의 다이아몬드처럼.",
+   "반짝반짝, 반짝반짝, 작은 별,",
+   "나는 당신이 무엇인지 궁금해합니다!"
+  ],
+  "translationRomanization": {
+   "systems": {
+    "revised": [
+     "banjjakbanjjak, banjjakbanjjak, jageun byeol,",
+     "naneun dangsini mueosinji gunggeumhaehamnida!",
+     "sesangboda deo nopi,",
+     "haneurui daiamondeucheoreom.",
+     "banjjakbanjjak, banjjakbanjjak, jageun byeol,",
+     "naneun dangsini mueosinji gunggeumhaehamnida!"
+    ]
+   },
+   "default": "revised"
+  }
+ }
+}

@@ -416,3 +416,12 @@ a.track-title:hover { text-decoration: underline; text-decoration-color: var(--c
   .toolbar-right > * { flex-shrink: 0; }
   .topbar .btn-small { padding: 7px 12px; font-size: 0.8rem; }
 }
+
+/* Demo language picker */
+.demo-bar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  margin: -6px 0 16px; padding: 10px 14px;
+  border-radius: var(--radius); border: 1px dashed var(--line-strong);
+}
+.demo-bar .muted { margin: 0; }
+.demo-bar .segmented button.is-on { background: var(--lilac); color: #1a1030; }

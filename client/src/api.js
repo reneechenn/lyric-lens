@@ -149,8 +149,11 @@ function writeSongCache(key, value) {
   }
 }
 
-async function getJson(url, init) {
-  const res = await fetch(url, init);
+async function getJson(url, init, timeoutMs = 45_000) {
+  // The free Render server can take ~30s to wake up; don't spin forever.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const res = await fetch(url, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.json();
 }

@@ -1,0 +1,49 @@
+{
+ "sourceLang": "yue",
+ "targetLang": "en",
+ "sameLanguage": false,
+ "translation": [
+  "The street lights are bright at night",
+  "I hear your voice in my headphones",
+  "Every lyric is a door",
+  "Open it and I understand more",
+  "",
+  "You don't have to know every word",
+  "Sing slowly to the rhythm",
+  "One day you will understand",
+  "One day you will understand",
+  "La la la, sing together"
+ ],
+ "translationFailed": false,
+ "romanization": {
+  "systems": {
+   "jyutping": [
+    "je6 maan5 ge3 gaai1 dang1 hou2 gwong1",
+    "ngo5 hai2 ji5 tung2 jap6 min6 teng1 dou3 nei5 baa2 sing1",
+    "mui5 jat1 geoi3 go1 ci4 dou1 hai6 jat1 dou6 mun4",
+    "daa2 hoi1 keoi5, ngo5 zau6 ming4 baak6 do1 di1",
+    "",
+    "m4 sai2 sik1 saai3 mui5 go3 zi6",
+    "gan1 zyu6 zit3 zau3 maan6 maan2 coeng3",
+    "jau5 jat1 jat6 nei5 wui5 teng1 dak1 ming4",
+    "jau5 jat1 jat6 nei5 wui5 teng1 dak1 ming4",
+    "laa4 laa1 laa1, jat1 cai4 coeng3"
+   ],
+   "pinyin": [
+    "yè wǎn kǎi jiē dēng hǎo guāng",
+    "wǒ xí ěr tǒng rù miàn tīng dào nǐ bǎ shēng",
+    "měi yí jù gē cí dōu xì yí dào mén",
+    "dǎ kāi qú, wǒ jiù míng bái duō dī",
+    "",
+    "wú shǐ shí shài měi gè zì",
+    "gēn zhù jié zòu màn màn chàng",
+    "yǒu yí rì nǐ huì tīng dé míng",
+    "yǒu yí rì nǐ huì tīng dé míng",
+    "lā lā lā, yì qí chàng"
+   ]
+  },
+  "default": "jyutping",
+  "variety": "yue"
+ },
+ "translationRomanization": null
+}

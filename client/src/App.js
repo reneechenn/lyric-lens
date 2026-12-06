@@ -1,266 +1,183 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
-  isLoggedIn, saveTokens, clearTokens, getLoginUrl,
-  getNowPlaying, fetchLyrics, translateText, setPlayback,
+  isLoggedIn, saveTokens, clearTokens, getLoginUrl, getSong, annotateLines,
 } from './api';
-import LANGUAGES from './LANGUAGES';
+import useNowPlaying from './hooks/useNowPlaying';
+import useDemoPlayback from './hooks/useDemoPlayback';
+import { loadPrefs, savePrefs } from './lib/prefs';
+import { languageLabel } from './lib/languages';
+import { DEMO_LINES } from './lib/demo';
+import DEMO_FALLBACK from './lib/demoFallback.json';
+import Logo from './components/Logo';
+import Landing from './components/Landing';
+import Onboarding from './components/Onboarding';
+import Player from './components/Player';
+import Lyrics from './components/Lyrics';
+import Settings from './components/Settings';
+import { Idle, LoadingLyrics, NotFound, LoadError } from './components/States';
 import './App.css';
 
-const POLL_INTERVAL_MS = 10_000;
+/** Read tokens Spotify's callback put in the URL hash, then clean the URL. */
+function consumeAuthRedirect() {
+  const params = new URLSearchParams(window.location.hash.slice(1));
+  const access = params.get('access_token');
+  if (!access) return false;
+  saveTokens({
+    access_token: access,
+    refresh_token: params.get('refresh_token'),
+    expires_in: params.get('expires_in'),
+  });
+  window.history.replaceState(null, '', window.location.pathname);
+  return true;
+}
 
 export default function App() {
-  const [loggedIn, setLoggedIn] = useState(isLoggedIn());
-  const [track, setTrack] = useState(null);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [lyrics, setLyrics] = useState('');
-  const [translated, setTranslated] = useState('');
-  const [targetLang, setTargetLang] = useState('en');
-  const [status, setStatus] = useState('idle');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [loggedIn, setLoggedIn] = useState(() => consumeAuthRedirect() || isLoggedIn());
+  const [prefs, setPrefsState] = useState(loadPrefs);
+  const [view, setView] = useState(() => (new URLSearchParams(window.location.search).has('demo') ? 'demo' : null));
+  const [showSettings, setShowSettings] = useState(false);
+  const [song, setSong] = useState(null);
+  const [songState, setSongState] = useState('idle'); // idle | loading | ready | notfound | error
+  const [retryKey, setRetryKey] = useState(0);
 
-  const lastTrackIdRef = useRef(null);
-
-  // ── On mount: check for tokens in the URL hash (after Spotify redirect) ──
-
-  useEffect(() => {
-    const hash = window.location.hash.substring(1);
-    if (!hash) return;
-
-    const params = new URLSearchParams(hash);
-    const accessToken = params.get('access_token');
-
-    if (accessToken) {
-      saveTokens({
-        access_token: accessToken,
-        refresh_token: params.get('refresh_token'),
-        expires_in: params.get('expires_in'),
-      });
-      setLoggedIn(true);
-      // Clean the URL so tokens aren't visible
-      window.history.replaceState(null, '', '/');
-    }
+  const setPrefs = useCallback((patch) => {
+    setPrefsState((p) => {
+      const next = { ...p, ...patch };
+      savePrefs(next);
+      return next;
+    });
   }, []);
 
-  const handleLogin = () => {
-    window.location.href = getLoginUrl();
-  };
-
-  const handleLogout = () => {
+  const logout = useCallback(() => {
     clearTokens();
     setLoggedIn(false);
-    setTrack(null);
-    setLyrics('');
-    setTranslated('');
+    setSong(null);
+    setShowSettings(false);
+  }, []);
+
+  const demo = view === 'demo';
+  const live = useNowPlaying({ enabled: loggedIn && prefs.onboarded && !demo, onAuthError: logout });
+  const demoPlayer = useDemoPlayback({ enabled: demo });
+  const player = demo ? demoPlayer : live;
+  const { track } = player;
+
+  // Load lyrics + translation once per track/language. Cached in api.js.
+  useEffect(() => {
+    if (!track) {
+      setSong(null);
+      setSongState('idle');
+      return undefined;
+    }
+    let cancelled = false;
+    setSongState('loading');
+    const load = track.demo
+      ? annotateLines(DEMO_LINES.map((l) => l.text), prefs.target)
+        .then((d) => (d.translationFailed ? Promise.reject(new Error('translation busy')) : d))
+        // Server unreachable or busy: fall back to a bundled English version so the demo always works.
+        .catch(() => ({ found: true, ...DEMO_FALLBACK, offline: true }))
+        .then((d) => ({ ...d, lines: DEMO_LINES, synced: true, source: 'Lyric Lens demo' }))
+      : getSong(track, prefs.target);
+    load
+      .then((data) => {
+        if (cancelled) return;
+        setSong(data);
+        setSongState(data.found ? 'ready' : 'notfound');
+      })
+      .catch(() => !cancelled && setSongState('error'));
+    return () => { cancelled = true; };
+  }, [track, prefs.target, retryKey]);
+
+  const finishOnboarding = ({ native, target }) => {
+    setPrefs({ native, target, onboarded: true });
+    if (loggedIn) setView(null);
   };
 
-  // ── Fetch lyrics + translate ──────────────────────────────────────────────
-
-  const loadLyricsAndTranslate = useCallback(async (trackData) => {
-    setStatus('loading');
-    setLyrics('');
-    setTranslated('');
-    setErrorMsg('');
-
-    try {
-      const { found, lyrics: rawLyrics } = await fetchLyrics(
-        trackData.artist,
-        trackData.title
-      );
-
-      if (!found || !rawLyrics) {
-        setStatus('error');
-        setErrorMsg('Lyrics not found for this song.');
-        return;
-      }
-
-      setLyrics(rawLyrics);
-      setStatus('translating');
-
-      const { translatedText } = await translateText(rawLyrics, targetLang);
-      setTranslated(translatedText);
-      setStatus('idle');
-    } catch (err) {
-      console.error(err);
-      setStatus('error');
-      setErrorMsg('Something went wrong. Check the console for details.');
+  // ── Not set up yet ──────────────────────────────────────────────────
+  if (!demo && !prefs.onboarded) {
+    if (view !== 'onboarding' && !loggedIn) {
+      return <Landing onStart={() => setView('onboarding')} onDemo={() => setView('demo')} />;
     }
-  }, [targetLang]);
-
-  // ── Poll Spotify ──────────────────────────────────────────────────────────
-
-  const pollNowPlaying = useCallback(async () => {
-    try {
-      const data = await getNowPlaying();
-
-      if (!data.playing) {
-        setTrack(null);
-        setIsPlaying(false);
-        return;
-      }
-
-      setIsPlaying(data.isPlaying ?? true);
-
-      if (data.id !== lastTrackIdRef.current) {
-        lastTrackIdRef.current = data.id;
-        setTrack(data);
-        await loadLyricsAndTranslate(data);
-      }
-    } catch (err) {
-      if (err.response?.status === 401) {
-        clearTokens();
-        setLoggedIn(false);
-      }
-    }
-  }, [loadLyricsAndTranslate]);
-
-  useEffect(() => {
-    if (!loggedIn) return;
-
-    pollNowPlaying();
-    const interval = setInterval(pollNowPlaying, POLL_INTERVAL_MS);
-    return () => clearInterval(interval);
-  }, [loggedIn, pollNowPlaying]);
-
-  // Re-translate when language changes
-  useEffect(() => {
-    if (!lyrics) return;
-    setStatus('translating');
-    setTranslated('');
-    translateText(lyrics, targetLang)
-      .then(({ translatedText }) => {
-        setTranslated(translatedText);
-        setStatus('idle');
-      })
-      .catch(() => {
-        setStatus('error');
-        setErrorMsg('Translation failed.');
-      });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetLang]);
-
-  // ── Render ────────────────────────────────────────────────────────────────
-
-  if (!loggedIn) {
     return (
-      <div className="splash">
-        <div className="splash-card">
-          <h1>LyricLens</h1>
-          <p>Translate any song you're listening to on Spotify — instantly.</p>
-          <button className="btn-spotify" onClick={handleLogin}>
-            Connect with Spotify
-          </button>
-        </div>
-      </div>
+      <Onboarding
+        prefs={prefs}
+        loggedIn={loggedIn}
+        onFinish={finishOnboarding}
+        onConnect={() => { window.location.href = getLoginUrl(); }}
+        onDemo={() => setView('demo')}
+      />
     );
   }
 
+  if (!demo && !loggedIn) {
+    return <Landing onStart={() => { window.location.href = getLoginUrl(); }} onDemo={() => setView('demo')} />;
+  }
+
+  const pair = song && !song.sameLanguage && song.sourceLang
+    ? `${languageLabel(song.sourceLang === 'zh' ? 'zh-CN' : song.sourceLang)} → ${languageLabel(song.targetLang)}`
+    : null;
+
   return (
     <div className="app">
-      <header className="app-header">
-        <span className="logo">LyricLens</span>
-        <div className="header-right">
-          <label htmlFor="lang-select">Translate to:</label>
-          <select
-            id="lang-select"
-            value={targetLang}
-            onChange={(e) => setTargetLang(e.target.value)}
-          >
-            {LANGUAGES.map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-          <button className="btn-logout" onClick={handleLogout}>
-            Log out
+      <div className="app-glow" aria-hidden="true" />
+      <header className="topbar">
+        <Logo size={30} />
+        <div className="topbar-right">
+          {demo && (
+            <button className="btn btn-small btn-primary" onClick={() => {
+              setView(null);
+              window.history.replaceState(null, '', window.location.pathname);
+              if (!loggedIn && prefs.onboarded) window.location.href = getLoginUrl();
+            }}
+            >
+              {loggedIn ? 'Back to Spotify' : 'Connect Spotify'}
+            </button>
+          )}
+          <button className="lang-button" onClick={() => setShowSettings(true)}>
+            <span className="globe" aria-hidden="true">文A</span>
+            {languageLabel(prefs.target)}
+          </button>
+          <button className="icon-btn" onClick={() => setShowSettings(true)} aria-label="Settings">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 4.6-.1-2.2 2-1.6-2-3.4-2.4.9a8 8 0 0 0-1.9-1.1L15.6 3h-4l-.4 2.6a8 8 0 0 0-1.9 1.1l-2.4-.9-2 3.4 2 1.6a8 8 0 0 0 0 2.2l-2 1.6 2 3.4 2.4-.9c.6.5 1.2.8 1.9 1.1l.4 2.6h4l.4-2.6c.7-.3 1.3-.6 1.9-1.1l2.4.9 2-3.4-2-1.5Z" /></svg>
           </button>
         </div>
       </header>
 
-      <main className="main">
-        {!track && (
-          <div className="empty-state">
-            <p>▶ Play a song on Spotify and it will appear here automatically.</p>
-          </div>
-        )}
-
+      <main className="stage">
+        {!track && <Idle onDemo={() => setView('demo')} />}
         {track && (
           <>
-            <div className="now-playing">
-              {track.albumArt && (
-                <img src={track.albumArt} alt="Album art" className="album-art" />
-              )}
-              <div className="track-info">
-                <a
-                  href={track.spotifyUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="track-title"
-                >
-                  {track.title}
-                </a>
-                <span className="track-artist">{track.artist}</span>
-                <span className="track-album">{track.album}</span>
-              </div>
-              <div className="playback-controls">
-                <button
-                  className="ctrl-btn"
-                  onClick={async () => {
-                    await setPlayback('prev');
-                    lastTrackIdRef.current = null;
-                    setTimeout(pollNowPlaying, 500);
-                  }}
-                  title="Previous"
-                >⏮</button>
-                <button
-                  className="ctrl-btn ctrl-main"
-                  onClick={() => {
-                    const action = isPlaying ? 'pause' : 'play';
-                    setPlayback(action);
-                    setIsPlaying(!isPlaying);
-                  }}
-                  title={isPlaying ? 'Pause' : 'Play'}
-                >{isPlaying ? '⏸' : '▶'}</button>
-                <button
-                  className="ctrl-btn"
-                  onClick={async () => {
-                    await setPlayback('next');
-                    lastTrackIdRef.current = null;
-                    setTimeout(pollNowPlaying, 500);
-                  }}
-                  title="Next"
-                >⏭</button>
-              </div>
-            </div>
-
-            {status === 'loading' && (
-              <p className="status-msg">Fetching lyrics…</p>
-            )}
-            {status === 'translating' && (
-              <p className="status-msg">Translating…</p>
-            )}
-            {status === 'error' && (
-              <p className="status-msg error">{errorMsg}</p>
-            )}
-
-            {lyrics && translated && (
-              <div className="lyrics-grid">
-                <div className="lyrics-col">
-                  <h2>Original</h2>
-                  <pre>{lyrics}</pre>
-                </div>
-                <div className="lyrics-col">
-                  <h2>
-                    {LANGUAGES.find((l) => l.code === targetLang)?.label ??
-                      targetLang}
-                  </h2>
-                  <pre>{translated}</pre>
-                </div>
-              </div>
+            <Player
+              track={track}
+              isPlaying={player.isPlaying}
+              getPositionMs={player.getPositionMs}
+              control={player.control}
+              languagePair={pair}
+            />
+            {songState === 'loading' && <LoadingLyrics />}
+            {songState === 'notfound' && <NotFound track={track} />}
+            {songState === 'error' && <LoadError onRetry={() => setRetryKey((k) => k + 1)} />}
+            {songState === 'ready' && song && (
+              <Lyrics
+                song={song}
+                prefs={prefs}
+                setPrefs={setPrefs}
+                getPositionMs={player.getPositionMs}
+                onSeek={(ms) => player.control('seek', ms)}
+              />
             )}
           </>
         )}
       </main>
+
+      {showSettings && (
+        <Settings
+          prefs={prefs}
+          setPrefs={setPrefs}
+          loggedIn={loggedIn}
+          onLogout={logout}
+          onClose={() => setShowSettings(false)}
+        />
+      )}
     </div>
   );
 }

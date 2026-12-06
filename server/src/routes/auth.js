@@ -3,8 +3,7 @@
  *
  * GET /auth/login    → redirects user to Spotify authorization page
  * GET /auth/callback → Spotify calls this back with a code; we exchange it for tokens
- * GET /auth/logout   → clears the session
- * GET /auth/me       → returns current login status
+ * POST /auth/refresh → exchanges a refresh token for a new access token
  */
 
 const express = require('express');
@@ -77,58 +76,40 @@ router.get('/callback', async (req, res) => {
   }
 });
 
-// Silently refresh the access token when it's about to expire
-async function refreshAccessToken(req) {
-  const credentials = Buffer.from(
-    `${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`
-  ).toString('base64');
+// Exchange a refresh token for a fresh access token.
+// The client keeps tokens in localStorage; only the server knows the client
+// secret, so the client calls this ~1 minute before its token expires.
+router.post('/refresh', async (req, res) => {
+  const refreshToken = req.body?.refresh_token;
+  if (!refreshToken) return res.status(400).json({ error: 'Missing refresh_token' });
 
-  const { data } = await axios.post(
-    'https://accounts.spotify.com/api/token',
-    new URLSearchParams({
-      grant_type: 'refresh_token',
-      refresh_token: req.session.refreshToken,
-    }),
-    {
-      headers: {
-        Authorization: `Basic ${credentials}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-    }
-  );
+  try {
+    const credentials = Buffer.from(
+      `${SPOTIFY_CLIENT_ID}:${SPOTIFY_CLIENT_SECRET}`
+    ).toString('base64');
 
-  req.session.accessToken = data.access_token;
-  req.session.expiresAt = Date.now() + data.expires_in * 1000;
-  return data.access_token;
-}
+    const { data } = await axios.post(
+      'https://accounts.spotify.com/api/token',
+      new URLSearchParams({ grant_type: 'refresh_token', refresh_token: refreshToken }),
+      {
+        headers: {
+          Authorization: `Basic ${credentials}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        timeout: 10000,
+      }
+    );
 
-// Middleware: attach a valid access token to req.spotifyToken
-async function requireSpotifyAuth(req, res, next) {
-  if (!req.session.accessToken) {
-    return res.status(401).json({ error: 'Not logged in' });
+    res.json({
+      access_token: data.access_token,
+      expires_in: data.expires_in,
+      // Spotify sometimes rotates the refresh token; pass the new one along if so.
+      refresh_token: data.refresh_token || null,
+    });
+  } catch (err) {
+    console.error('Token refresh error:', err.response?.data || err.message);
+    res.status(401).json({ error: 'Refresh failed, please log in again' });
   }
-
-  // Refresh if token expires within 60 seconds
-  if (Date.now() > req.session.expiresAt - 60_000) {
-    try {
-      await refreshAccessToken(req);
-    } catch {
-      return res.status(401).json({ error: 'Token refresh failed, please log in again' });
-    }
-  }
-
-  req.spotifyToken = req.session.accessToken;
-  next();
-}
-
-router.get('/logout', (req, res) => {
-  req.session.destroy();
-  res.json({ ok: true });
-});
-
-router.get('/me', (req, res) => {
-  res.json({ loggedIn: !!req.session.accessToken });
 });
 
 module.exports = router;
-module.exports.requireSpotifyAuth = requireSpotifyAuth;

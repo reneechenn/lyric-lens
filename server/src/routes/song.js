@@ -66,14 +66,14 @@ const romanizeCached = memoizeAsync(
 );
 
 /** Translate + romanize lyric lines. Shared by GET / and POST /annotate. */
-async function annotate(texts, target) {
+async function annotate(texts, target, { skipTranslation = false } = {}) {
   const targetLang = normalizeLang(target);
   const scriptLang = detectByScript(texts.join('\n'));
   // Cantonese and Mandarin share characters, so zh and yue still get translated.
   const sameLanguage = !!scriptLang && scriptLang === targetLang;
 
   let translationFailed = false;
-  const translation = sameLanguage
+  const translation = sameLanguage || skipTranslation
     ? null
     : await translate(texts, target).catch((e) => {
       console.error('translate failed:', e.message);
@@ -101,7 +101,8 @@ async function annotate(texts, target) {
 }
 
 router.get('/', async (req, res) => {
-  const { artist, title, album, durationMs, target = 'en' } = req.query;
+  // translate=client: the browser translates (Google rate-limits shared server IPs).
+  const { artist, title, album, durationMs, target = 'en', translate: translateMode } = req.query;
   if (!artist || !title) {
     return res.status(400).json({ error: 'Missing artist or title' });
   }
@@ -111,7 +112,9 @@ router.get('/', async (req, res) => {
     const lyrics = await getLyrics({ artist, title, album, durationSec });
     if (lyrics.notFound) return res.json({ found: false });
 
-    const extra = await annotate(lyrics.lines.map((l) => l.text), target);
+    const extra = await annotate(lyrics.lines.map((l) => l.text), target, {
+      skipTranslation: translateMode === 'client',
+    });
     res.set('Cache-Control', 'private, max-age=3600');
     res.json({ found: true, source: lyrics.source, synced: lyrics.synced, lines: lyrics.lines, ...extra });
   } catch (err) {
@@ -134,6 +137,22 @@ router.post('/annotate', async (req, res) => {
   } catch (err) {
     console.error('annotate error:', err.message);
     res.status(502).json({ error: 'Could not annotate these lines right now' });
+  }
+});
+
+/**
+ * POST /song/romanize  { lines: string[], lang }
+ * Offline romanization (Jyutping, Pinyin, Korean) for text the browser translated.
+ */
+router.post('/romanize', async (req, res) => {
+  const { lines, lang } = req.body || {};
+  if (!Array.isArray(lines) || lines.length > 400 || lines.some((l) => typeof l !== 'string')) {
+    return res.status(400).json({ error: 'lines must be an array of up to 400 strings' });
+  }
+  try {
+    res.json({ romanization: await romanizeCached(lines.map((l) => l.slice(0, 300)), lang) });
+  } catch (err) {
+    res.status(502).json({ error: 'Could not romanize' });
   }
 });
 

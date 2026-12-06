@@ -1,13 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  isLoggedIn, saveTokens, clearTokens, getLoginUrl, getSong, annotateLines,
+  isLoggedIn, saveTokens, clearTokens, getLoginUrl, getSong,
 } from './api';
 import useNowPlaying from './hooks/useNowPlaying';
 import useDemoPlayback from './hooks/useDemoPlayback';
 import { loadPrefs, savePrefs } from './lib/prefs';
 import { languageLabel } from './lib/languages';
-import { DEMO_LINES } from './lib/demo';
-import DEMO_FALLBACK from './lib/demoFallback.json';
+import { demoSong, DEMO_LANGUAGES } from './lib/demo';
 import Logo from './components/Logo';
 import Landing from './components/Landing';
 import Onboarding from './components/Onboarding';
@@ -39,6 +38,7 @@ export default function App() {
   const [song, setSong] = useState(null);
   const [songState, setSongState] = useState('idle'); // idle | loading | ready | notfound | error
   const [retryKey, setRetryKey] = useState(0);
+  const [demoLang, setDemoLang] = useState(() => (DEMO_LANGUAGES.some((l) => l.code === prefs.target) ? prefs.target : 'es'));
 
   const setPrefs = useCallback((patch) => {
     setPrefsState((p) => {
@@ -70,13 +70,7 @@ export default function App() {
     }
     let cancelled = false;
     setSongState('loading');
-    const load = track.demo
-      ? annotateLines(DEMO_LINES.map((l) => l.text), prefs.target)
-        .then((d) => (d.translationFailed ? Promise.reject(new Error('translation busy')) : d))
-        // Server unreachable or busy: fall back to a bundled English version so the demo always works.
-        .catch(() => ({ found: true, ...DEMO_FALLBACK, offline: true }))
-        .then((d) => ({ ...d, lines: DEMO_LINES, synced: true, source: 'Lyric Lens demo' }))
-      : getSong(track, prefs.target);
+    const load = track.demo ? Promise.resolve(demoSong(demoLang)) : getSong(track, prefs.target);
     load
       .then((data) => {
         if (cancelled) return;
@@ -85,7 +79,7 @@ export default function App() {
       })
       .catch(() => !cancelled && setSongState('error'));
     return () => { cancelled = true; };
-  }, [track, prefs.target, retryKey]);
+  }, [track, prefs.target, demoLang, retryKey]);
 
   const finishOnboarding = ({ native, target }) => {
     setPrefs({ native, target, onboarded: true });
@@ -153,6 +147,18 @@ export default function App() {
               control={player.control}
               languagePair={pair}
             />
+            {track.demo && (
+              <div className="demo-bar">
+                <span className="muted small">{player.isPlaying ? 'Playing the demo melody.' : 'Press play to hear the melody.'} Translate into:</span>
+                <div className="segmented" role="radiogroup" aria-label="Demo language">
+                  {DEMO_LANGUAGES.map((l) => (
+                    <button key={l.code} role="radio" aria-checked={demoLang === l.code} className={demoLang === l.code ? 'is-on' : ''} onClick={() => setDemoLang(l.code)}>
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {songState === 'loading' && <LoadingLyrics />}
             {songState === 'notfound' && <NotFound track={track} />}
             {songState === 'error' && <LoadError onRetry={() => setRetryKey((k) => k + 1)} />}

@@ -6,6 +6,8 @@
  * before they expire, and once more if Spotify ever answers 401.
  */
 
+import { translateLines, romanizeLines, needsRomanization } from './lib/translate';
+
 const API_URL = (process.env.REACT_APP_API_URL || 'http://localhost:3001').replace(/\/$/, '');
 const SPOTIFY = 'https://api.spotify.com/v1';
 
@@ -127,7 +129,7 @@ export async function setPlayback(action, positionMs) {
 
 // ── Lyrics (one cached call per track + language) ───────────────────
 
-const SONG_CACHE_KEY = 'lyriclens.songs.v1';
+const SONG_CACHE_KEY = 'lyriclens.songs.v2';
 const SONG_CACHE_MAX = 30;
 const memory = new Map();
 
@@ -149,10 +151,75 @@ function writeSongCache(key, value) {
   }
 }
 
-async function getJson(url, init) {
-  const res = await fetch(url, init);
+async function getJson(url, init, timeoutMs = 45_000) {
+  // The free Render server can take ~30s to wake up; don't spin forever.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const res = await fetch(url, { ...init, signal: ctrl.signal }).finally(() => clearTimeout(timer));
   if (!res.ok) throw new Error(`Request failed (${res.status})`);
   return res.json();
+}
+
+const base = (code) => {
+  if (!code) return null;
+  const c = code.toLowerCase();
+  return c === 'yue' || c === 'zh-hk' ? 'yue' : c.split('-')[0];
+};
+const OFFLINE_ROMANIZERS = ['zh', 'yue', 'ko'];
+
+async function romanizeAny(lines, lang) {
+  if (!needsRomanization(lines)) return null;
+  if (OFFLINE_ROMANIZERS.includes(base(lang))) {
+    const data = await getJson(`${API_URL}/song/romanize`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ lines, lang }),
+    });
+    return data.romanization;
+  }
+  const roman = await romanizeLines(lines, lang);
+  if (!roman) return null;
+  const name = base(lang) === 'ja' ? 'romaji' : 'latin';
+  return { systems: { [name]: roman }, default: name };
+}
+
+/**
+ * Lyrics + romanization come from our server; translation (and romanization
+ * that needs Google) runs in the browser so it isn't rate-limited.
+ */
+async function buildSong(track, target) {
+  const params = new URLSearchParams({ artist: track.artist, title: track.title, target, translate: 'client' });
+  if (track.album) params.set('album', track.album);
+  if (track.durationMs) params.set('durationMs', String(track.durationMs));
+  const data = await getJson(`${API_URL}/song?${params}`);
+  if (!data.found) return data;
+
+  const texts = data.lines.map((l) => l.text);
+  const song = { ...data, translationFailed: false };
+
+  if (!data.sameLanguage && !data.translation) {
+    try {
+      const { lines, detected } = await translateLines(texts, target);
+      song.sourceLang = data.sourceLang || base(detected);
+      if (song.sourceLang && song.sourceLang === base(target)) {
+        song.sameLanguage = true;
+      } else {
+        song.translation = lines;
+      }
+    } catch (err) {
+      console.warn('Translation failed:', err);
+      song.translationFailed = true;
+    }
+  }
+
+  const missingRoman = !song.romanization && needsRomanization(texts);
+  const [roman, tRoman] = await Promise.all([
+    missingRoman ? romanizeAny(texts, song.sourceLang || 'auto').catch(() => null) : null,
+    song.translation ? romanizeAny(song.translation, target).catch(() => null) : null,
+  ]);
+  if (roman) song.romanization = roman;
+  song.translationRomanization = tRoman || song.translationRomanization || null;
+  return song;
 }
 
 export async function getSong(track, target) {
@@ -164,15 +231,7 @@ export async function getSong(track, target) {
     return stored[1];
   }
 
-  const params = new URLSearchParams({
-    artist: track.artist,
-    title: track.title,
-    target,
-  });
-  if (track.album) params.set('album', track.album);
-  if (track.durationMs) params.set('durationMs', String(track.durationMs));
-
-  const data = await getJson(`${API_URL}/song?${params}`);
+  const data = await buildSong(track, target);
   // Only remember complete answers; a failed translation should be retried later.
   if (!data.translationFailed) {
     memory.set(key, data);

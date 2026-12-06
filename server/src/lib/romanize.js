@@ -53,7 +53,18 @@ function detectByScript(text) {
     ['he', /\p{Script=Hebrew}/gu], ['hi', /\p{Script=Devanagari}/gu], ['th', /\p{Script=Thai}/gu],
   ];
   for (const [code, re] of scripts) if (count(re) / letters > 0.3) return code;
+  if (looksEnglish(text)) return 'en';
   return null;
+}
+
+const EN_WORDS = new Set('the you i and to a me my it in of your on that is be all we just know love don\'t i\'m what so but for with like this when no oh baby yeah never can get got'.split(' '));
+
+/** Most lyric lines in English use a handful of very common words. */
+function looksEnglish(text) {
+  const words = text.toLowerCase().match(/[a-z']+/g) || [];
+  if (words.length < 8) return false;
+  const hits = words.filter((w) => EN_WORDS.has(w)).length;
+  return hits / words.length > 0.25;
 }
 
 function looksCantonese(text) {

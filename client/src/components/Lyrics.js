@@ -128,7 +128,7 @@ export default function Lyrics({ song, prefs, setPrefs, getPositionMs, onSeek })
       </div>
 
       {song.translationFailed && (
-        <p className="notice">Translation is busy right now. Lyrics are shown as is; it will retry on the next song.</p>
+        <p className="notice">Translation couldn't load this time. The lyrics are shown as is; replay the song or switch languages to try again.</p>
       )}
 
       <ol className="lines" ref={listRef}>

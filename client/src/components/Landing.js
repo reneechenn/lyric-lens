@@ -21,7 +21,7 @@ export default function Landing({ onStart, onDemo }) {
             Understand every song <span className="grad-text">you love.</span>
           </h1>
           <p className="lede">
-            Lyric Lens follows what you're playing on Spotify and shows the lyrics line by line,
+            Resonance follows what you're playing on Spotify and shows the lyrics line by line,
             translated into your language, romanized so you can read any script, with
             sounds-like hints so you can sing along.
           </p>
@@ -36,7 +36,7 @@ export default function Landing({ onStart, onDemo }) {
           </ul>
         </section>
 
-        <section className="landing-preview" aria-label="Example of Lyric Lens">
+        <section className="landing-preview" aria-label="Example of Resonance">
           <div className="preview-card">
             <div className="preview-head">
               <div className="preview-art" />

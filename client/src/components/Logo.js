@@ -1,6 +1,6 @@
 import React, { useId } from 'react';
 
-/** Lyric Lens mark: a lens with a sound wave inside, in the sunset gradient. */
+/** Resonance mark: a lens with a sound wave inside, in the sunset gradient. */
 export function LogoMark({ size = 36 }) {
   const id = useId().replace(/:/g, '');
   return (
@@ -29,7 +29,7 @@ export default function Logo({ size = 32 }) {
     <span className="logo">
       <LogoMark size={size} />
       <span className="logo-word">
-        Lyric<span className="logo-accent">Lens</span>
+        Reso<span className="logo-accent">nance</span>
       </span>
     </span>
   );

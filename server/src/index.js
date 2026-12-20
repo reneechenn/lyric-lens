@@ -40,5 +40,5 @@ app.use('/song', songRouter);
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 app.listen(PORT, () => {
-  console.log(`LyricLens server running on http://localhost:${PORT}`);
+  console.log(`Resonance server running on http://localhost:${PORT}`);
 });

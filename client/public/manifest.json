@@ -1,6 +1,6 @@
 {
-  "short_name": "Lyric Lens",
-  "name": "Lyric Lens: translate and romanize Spotify lyrics",
+  "short_name": "Resonance",
+  "name": "Resonance: translate and romanize Spotify lyrics",
   "icons": [
     { "src": "favicon.svg", "type": "image/svg+xml", "sizes": "any" },
     { "src": "favicon.ico", "sizes": "64x64 32x32 24x24 16x16", "type": "image/x-icon" },

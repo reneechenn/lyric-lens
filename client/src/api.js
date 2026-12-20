@@ -129,7 +129,8 @@ export async function setPlayback(action, positionMs) {
 
 // ── Lyrics (one cached call per track + language) ───────────────────
 
-const SONG_CACHE_KEY = 'lyriclens.songs.v2';
+const SONG_CACHE_KEY = 'resonance.songs.v2';
+localStorage.removeItem('lyriclens.songs.v2'); // cache from before the rename
 const SONG_CACHE_MAX = 30;
 const memory = new Map();
 

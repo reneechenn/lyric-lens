@@ -79,7 +79,7 @@ export default function Onboarding({ prefs, loggedIn, onFinish, onConnect, onDem
             <p className="eyebrow">Step 3</p>
             <h2 className="title">Connect Spotify</h2>
             <p className="muted">
-              Lyric Lens reads what's currently playing and lets you play, pause and skip from here.
+              Resonance reads what's currently playing and lets you play, pause and skip from here.
               It never posts anything or changes your library.
             </p>
             <button className="btn btn-spotify" onClick={() => { finish(); onConnect(); }}>

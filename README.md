@@ -1,6 +1,6 @@
-# Lyric Lens
+# Resonance
 
-Lyric Lens follows what you're playing on Spotify and shows the lyrics line by line:
+Resonance follows what you're playing on Spotify and shows the lyrics line by line:
 translated into your language, romanized so you can read any script, with "sounds like"
 hints so you can sing along. Lines light up in time with the song when synced lyrics exist.
 

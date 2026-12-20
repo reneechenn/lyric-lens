@@ -1,7 +1,7 @@
 {
-  "name": "lyric-lens-server",
+  "name": "resonance-server",
   "version": "1.0.0",
-  "description": "Backend for LyricLens — Spotify lyrics translator",
+  "description": "Backend for Resonance — Spotify lyrics translator",
   "main": "src/index.js",
   "scripts": {
     "start": "node src/index.js",

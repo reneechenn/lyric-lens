@@ -33,7 +33,7 @@ export const DEMO_LINES = TEXT.map((text, i) => ({
 export const DEMO_TRACK = {
   id: 'demo',
   title: 'Twinkle, Twinkle, Little Star',
-  artist: 'Lyric Lens Demo · traditional',
+  artist: 'Resonance Demo · traditional',
   albumArt: null,
   durationMs: Math.round((INTRO + TEXT.length * LINE_BEATS + 2) * BEAT * 1000),
   demo: true,
@@ -74,7 +74,7 @@ export function demoSong(target) {
   return {
     found: true,
     synced: true,
-    source: 'Lyric Lens demo',
+    source: 'Resonance demo',
     sourceLang: 'en',
     targetLang: code,
     sameLanguage: false,

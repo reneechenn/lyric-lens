@@ -1,6 +1,8 @@
 import { browserLanguage } from './languages';
 
-const KEY = 'lyriclens.prefs.v1';
+const KEY = 'resonance.prefs.v1';
+// Settings saved before the app was renamed from Lyric Lens.
+const LEGACY_KEY = 'lyriclens.prefs.v1';
 
 export const DEFAULT_PREFS = {
   onboarded: false,
@@ -14,7 +16,7 @@ export const DEFAULT_PREFS = {
 
 export function loadPrefs() {
   try {
-    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(KEY) || '{}') };
+    return { ...DEFAULT_PREFS, ...JSON.parse(localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY) || '{}') };
   } catch {
     return { ...DEFAULT_PREFS };
   }
@@ -22,4 +24,5 @@ export function loadPrefs() {
 
 export function savePrefs(prefs) {
   localStorage.setItem(KEY, JSON.stringify(prefs));
+  localStorage.removeItem(LEGACY_KEY);
 }

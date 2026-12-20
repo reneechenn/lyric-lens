@@ -29,7 +29,7 @@ export function NotFound({ track }) {
     <div className="state">
       <h2 className="title">No lyrics for this one yet</h2>
       <p className="muted">
-        Lyric Lens finds lyrics by looking up “{track.title}” by {track.artist} in free lyric
+        Resonance finds lyrics by looking up “{track.title}” by {track.artist} in free lyric
         databases (lrclib.net and lyrics.ovh). Spotify doesn't let apps access the audio itself,
         so songs nobody has published lyrics for can't be transcribed here.
       </p>

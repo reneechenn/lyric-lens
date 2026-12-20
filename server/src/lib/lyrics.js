@@ -11,7 +11,7 @@ const axios = require('axios');
 
 const http = axios.create({
   timeout: 8000,
-  headers: { 'User-Agent': 'LyricLens/2.0' },
+  headers: { 'User-Agent': 'Resonance/2.0' },
 });
 
 const LRC_TIME = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
